@@ -12,7 +12,7 @@ robustness.py: recalculates scores under the robustness conditions and exports t
 
 CSV outputs are written to `src/data`, and generated PDF figures are written to `src/data/visuals`.
 
-Commands should be run from the repository root.
+Commands should be run from the repository root. To see what happens when parameter values or simulation durations are manually changed, alter values in config.py.
 
 ## Setup:
 

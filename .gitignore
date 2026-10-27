@@ -3,7 +3,10 @@
 .vscode/
 __pycache__/
 *.pyc
-checklist.md
+stage1.md
+stage2.md
+architecture.md
 pdfs/
 Icon?
+Icon
 .DS_Store

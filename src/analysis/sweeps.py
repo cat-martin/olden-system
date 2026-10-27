@@ -146,6 +146,7 @@ def hetero_sweep(
     param_to_vary,
     unit_traces=True,
     four_panel=False,
+    seed=37,
 ):
     """
     Model agnostic heterogeneous sweep fn. Simulates heterogeneous ensembles for each h level, creates dataframe of records from the runs, and assists with plotting four panel diagram if unit_traces is False and four_panel is True
@@ -171,6 +172,7 @@ def hetero_sweep(
             sim_fn=sim_fn,
             set_fn=set_fn,
             param_to_vary=param_to_vary,
+            seed=seed,
         )
 
         hetero_stats = stats(t, pop_mean_V)
