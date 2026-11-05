@@ -4,15 +4,15 @@ The current implementation is proof-of-concept and includes simulation and expor
 
 main_demo.py: a visual demonstration that will produce graphics illustrating the effect of heterogeneity on model output.
 
-export.py: official analysis, will save CSV output into src/data.
+hetero_analysis.py: official analysis, will save CSV output into src/data.
 
 sweeper.py: used to conduct homogeneous parameter sweeps that informed operational parameter interval selection.
 
-robustness.py: recalculates scores under the robustness conditions and exports the results.
+sensitivity/heterogeneity.py: recalculates scores under the robustness conditions and exports the results.
 
 CSV outputs are written to `src/data`, and generated PDF figures are written to `src/data/visuals`.
 
-Commands should be run from the repository root. To see what happens when parameter values or simulation durations are manually changed, alter values in config.py.
+Commands should be run from repository root. To see what happens when parameter values or simulation durations are manually changed, alter values in config.py.
 
 ## Setup:
 
@@ -24,59 +24,65 @@ python3 -m pip install -r requirements.txt
 To see the visual demo:
 
 ```bash
-python3 -m src.simulations.main_demo
+python3 -m src.demonstrations.main_demo
 ```
 
 To execute an analysis run or export data:
 
 ```bash
-python3 -m src.simulations.export
+python3 -m src.axes.heterogeneity.hetero_analysis
 ```
 
 To conduct homogeneous parameter sweeps:
 
 ```bash
-python3 -m src.simulations.sweeper
+python3 -m src.axes.heterogeneity.sweeper
 ```
 
 To execute the robustness analysis:
 
 ```bash
-python3 -m src.simulations.robustness
+python3 -m src.sensitivity.heterogeneity
 ```
 
 ## Project structure
 
 ```text
-.
+./
 ├── README.md
 ├── requirements.txt
-└── src
-    ├── analysis
+└── src/
+    ├── analysis/
     │   ├── math.py             
     │   ├── sweeps.py           
     │   └── visualization.py    
-    ├── models
+    ├── axes/
+    │   ├── heterogeneity/
+    │   │   ├── experiments.py
+    │   │   ├── hetero_analysis.py
+    │   │   ├── hetero_generation.py
+    │   │   ├── scoring.py
+    │   │   └── sweeper.py
+    │   ├── process_noise/
+    │   └── synchronization/
+    ├── models/
     │   ├── fhn.py              
     │   └── jansenrit.py        
-    ├── simulations
-    │   ├── export.py           
-    │   ├── hetero.py           
-    │   ├── main_demo.py        
-    │   ├── robustness.py       
-    │   └── sweeper.py          
-    ├── util
+    ├── sensitivity/
+    │   ├── __init__.py
+    │   ├── heterogeneity.py
+    │   ├── process_noise.py
+    │   └── synchronization.py
+    ├── demonstrations/
+    │   └── main_demo.py
+    ├── util/
     │   └── config.py           
-    └── data
+    └── data/
         ├── *_features.csv      # Extracted feature values
         ├── *_traces.csv        # Homogeneous and heterogeneous traces
         ├── fragility_scores.csv
         ├── model_fragility_scores.csv
         ├── robustness_scores.csv
         ├── model_robustness_scores.csv
-        └── visuals
-            ├── frozen_dephase.pdf
-            ├── frozen_4_panel_trace.pdf
-            ├── frozen_4_panel_stats.pdf
-            └── frozen_fragility_scores.pdf
+        └── visuals/
 ```

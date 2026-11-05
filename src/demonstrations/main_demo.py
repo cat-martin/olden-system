@@ -1,11 +1,11 @@
-from src.analysis.sweeps import hetero_sweep
+from src.axes.heterogeneity.experiments import hetero_sweep
 from src.util.config import (
     base_fhn_params,
     base_jr_params,
     half_widths,
     simple_h_vals,
 )
-from src.simulations.hetero import set_a_vals, set_q_vals, set_tau_vals, set_v_vals
+from src.axes.heterogeneity.hetero_generation import set_a_vals, set_q_vals, set_tau_vals, set_v_vals
 from src.models.fhn import simulate_fhn
 from src.models.jansenrit import simulate_jr
 from src.analysis.visualization import (

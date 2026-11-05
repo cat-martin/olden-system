@@ -1,7 +1,8 @@
 import numpy as np
 import matplotlib.pyplot as plt
 from matplotlib.ticker import PercentFormatter
-from src.analysis.math import calculate_relative_fragility_scores, cut_transient
+from src.axes.heterogeneity.scoring import calculate_relative_fragility_scores
+from src.analysis.math import cut_transient
 
 # data structure reference
 #

@@ -1,8 +1,8 @@
 import pandas as pd
 
-from src.analysis.math import (
+from src.analysis.math import rescale_domain
+from src.axes.heterogeneity.scoring import (
     calculate_relative_fragility_scores,
-    rescale_domain,
     calculate_range_normalized_scores,
     calculate_model_fragility_scores,
 )

@@ -4,7 +4,7 @@ from src.analysis.sweeps import persistent_parameter_sweep
 from src.util.config import base_jr_params, base_fhn_params
 from src.models.jansenrit import simulate_jr
 from src.models.fhn import simulate_fhn
-from src.simulations.hetero import set_a_vals, set_q_vals, set_tau_vals, set_v_vals
+from src.axes.heterogeneity.hetero_generation import set_a_vals, set_q_vals, set_tau_vals, set_v_vals
 
 
 def main():
