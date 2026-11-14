@@ -1,6 +1,11 @@
 import numpy as np
 import pandas as pd
 
+# for functional effect matching
+import matplotlib.pyplot as plt
+from matplotlib.ticker import PercentFormatter
+from scipy.signal import find_peaks
+
 from src.axes.heterogeneity.hetero_generation import hetero_vals
 from src.analysis.sweeps import stats
 from src.analysis.visualization import (
@@ -156,3 +161,131 @@ def hetero_sweep(
     results_df = pd.DataFrame(records)
 
     return results_df, plot_data
+
+
+def functional_effect_sweep(
+    baseline_params,
+    parameter_vals,
+    parameter_name,
+    baseline_value,
+    set_fn,
+    sim_fn,
+    model,
+):
+    """Sweep a parameter and show its sampled frequency range relative to baseline.
+    baseline_params: canonical param dictionary
+    parameter_vals: list of test values to sweep for the parameter
+    parameter_name: name used in output DF and plot
+    baseline_value: the canonical value of the parameter
+    set_fn: creates a copy of the parameter dictionary with the specified value set
+    sim_fn: function to run the simulation with the given parameters, returns time and trace arrays
+    model: identifier for the model being used, for printing and figures
+
+    Returns:
+        results_df: DataFrame containing the results of the sweep
+        plot_data: list of dictionaries containing the plot data for each parameter value
+    
+    """
+
+    # simulates the baseline condition, no heterogeneity
+    t_base, trace_base = sim_fn(set_fn(baseline_params, baseline_value))
+    # make sure the baseline trace is continuously useful
+    baseline_ptp = np.ptp(trace_base[int(0.8 * len(trace_base)):])
+    if baseline_ptp <= 1e-12:
+        raise ValueError("The baseline needs measurable late oscillations.")
+
+
+    def measure(t, trace):
+        # calculate p2p amplitude of mid and final sections of the trace
+        n = len(trace)
+        previous = trace[int(0.6 * n):int(0.8 * n)]
+        final = trace[int(0.8 * n):]
+        previous_ptp = np.ptp(previous)
+        final_ptp = np.ptp(final)
+
+        # use the last 40% for frequency measurements so more cycles are available
+        # find_peaks imported from scipy.signal, returns the indices of the peaks and their properties
+        # prominence: minimum height of the peak relative to the surrounding signal
+        late_t = t[int(0.6 * n):]
+        late_trace = trace[int(0.6 * n):]
+        prominence = max(0.1 * np.ptp(late_trace), 0.001 * baseline_ptp)
+        peaks, _ = find_peaks(late_trace, prominence=prominence)
+
+        # tiny traces or too few peaks should mean no estimate of frequency
+        frequency = np.nan
+        if len(peaks) >= 3 and final_ptp > 0.001 * baseline_ptp:
+            frequency = 1.0 / np.median(np.diff(late_t[peaks]))
+
+        return {
+            "oscillation_frequency": frequency,
+            "peak_count": len(peaks),
+            "previous_peak_to_peak": previous_ptp,
+            "final_peak_to_peak": final_ptp,
+            # stability ratio: ratio of the final peak-to-peak amplitude to the previous peak-to-peak amplitude, shows how much ptp changes
+            "stability_ratio": final_ptp / previous_ptp if previous_ptp > 1e-12 else np.nan,
+        }
+
+    # capture the baseline frequency using the baseline trace
+    baseline_frequency = measure(t_base, trace_base)["oscillation_frequency"]
+    if not np.isfinite(baseline_frequency):
+        raise ValueError("Baseline peaks are not clear enough to estimate frequency.")
+
+    
+    records = [] # will hold one measurement dictionary per parameter value
+    # build unique list of parameter vals + baseline value
+    values = np.sort(np.unique(np.append(parameter_vals, baseline_value)))
+    # run the parameter sweep!
+    for index, value in enumerate(values, start=1):
+        # flush = True makes it display immediately
+        print(f"{model} {parameter_name} calibration: {index}/{len(values)}", flush=True)
+        if value == baseline_value:
+            t, trace = t_base, trace_base
+        else:
+            t, trace = sim_fn(set_fn(baseline_params, value))
+
+        # add frequency info
+        record = measure(t, trace)
+        record[parameter_name] = value
+        record["baseline_frequency"] = baseline_frequency
+        record["relative_frequency_change"] = (
+            record["oscillation_frequency"] - baseline_frequency
+        ) / baseline_frequency
+        records.append(record)
+
+    results_df = pd.DataFrame(records)
+
+    # make sure whole frequency range is valid
+    if results_df["oscillation_frequency"].isna().any():
+        range_label = "Frequency range incomplete: some points have no reliable estimate."
+    else:
+        minimum_frequency = results_df["oscillation_frequency"].min()
+        maximum_frequency = results_df["oscillation_frequency"].max()
+        relative_spread = (maximum_frequency - minimum_frequency) / baseline_frequency
+        range_label = f"Total spread: {relative_spread:.2%} of baseline frequency"
+
+    print(f"\n{model} {parameter_name}: interval [{values.min():g}, {values.max():g}]")
+    print(range_label, flush=True)
+
+    # plotting
+    # one figure with two subplots: relative frequency change and late-window peak-to-peak
+    fig, axes = plt.subplots(2, 1, sharex=True, figsize=(7, 6))
+    axes[0].plot(results_df[parameter_name], results_df["relative_frequency_change"], marker="o")
+    axes[0].axhline(0, color="gray", linestyle=":")
+    axes[0].yaxis.set_major_formatter(PercentFormatter(xmax=1))
+    axes[0].set_ylabel("Frequency change from baseline")
+    axes[0].set_title(range_label, fontsize=10)
+    axes[1].plot(results_df[parameter_name], results_df["final_peak_to_peak"], marker="o")
+    axes[1].set_ylabel("Late-window peak-to-peak")
+    axes[1].set_xlabel(parameter_name)
+    for ax in axes:
+        ax.axvline(baseline_value, color="gray", linestyle="--", label="Baseline parameter")
+    axes[0].legend()
+    fig.suptitle(f"{model} {parameter_name} functional effect matching sweep")
+    fig.tight_layout(rect=(0, 0, 1, 0.93))
+
+    # keep the plots sequential
+    plt.show(block=False)
+    while plt.fignum_exists(fig.number):
+        plt.pause(0.1)
+
+    return results_df
