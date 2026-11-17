@@ -10,10 +10,10 @@ from src.axes.heterogeneity.scoring import (
 def main():
 
     feature_dataframes = {
-        "FHN a": pd.read_csv("src/data/fhn_a_features.csv"),
-        "FHN tau": pd.read_csv("src/data/fhn_tau_features.csv"),
-        "JR v0": pd.read_csv("src/data/jr_v0_features.csv"),
-        "JR q": pd.read_csv("src/data/jr_q_features.csv"),
+        "FHN a": pd.read_csv("src/data/original/seed_37/fhn_a_features.csv"),
+        "FHN tau": pd.read_csv("src/data/original/seed_37/fhn_tau_features.csv"),
+        "JR v0": pd.read_csv("src/data/original/seed_37/jr_v0_features.csv"),
+        "JR q": pd.read_csv("src/data/original/seed_37/jr_q_features.csv"),
     }
 
     # parameter scaling domain check, 0-0.5 scaled to 0-1
@@ -107,8 +107,8 @@ def main():
     scores_df = pd.DataFrame(scores)
     model_scores_df = pd.DataFrame(model_scores)
 
-    scores_df.to_csv("src/data/robustness_scores.csv", index=False)
-    model_scores_df.to_csv("src/data/model_robustness_scores.csv",index=False)
+    scores_df.to_csv("src/data/original/seed_37/robustness_scores.csv", index=False)
+    model_scores_df.to_csv("src/data/original/seed_37/model_robustness_scores.csv",index=False)
 
     # -------- robustness display -----------
     # make the robustness results legible

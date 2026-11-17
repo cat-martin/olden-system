@@ -289,3 +289,94 @@ def functional_effect_sweep(
         plt.pause(0.1)
 
     return results_df
+
+
+def find_matched_half_width(results_df, parameter_name, baseline_value, spread):
+    """
+    Find the half-width of the parameter interval that matches the given spread of relative frequency changes.
+    This function is only used for the stricter matching criteria, where the intervals between models must share the same frequency spread while remaining symmetric to enable mean preservation.
+
+    Parameters:
+    results_df (pd.DataFrame): DataFrame containing the sweep results.
+    parameter_name (str): Name of the parameter being swept.
+    baseline_value (float): Baseline value of the parameter.
+    spread (float): Target spread of relative frequency changes.
+
+    Returns:
+    tuple: Selected half-width, achieved relative frequency spread, and absolute difference from the target spread.
+    """
+
+    # doesn't change the original
+    df = results_df.sort_values(by=parameter_name)
+    # takes the first row's baseline frequency as the reference
+    baseline_frequency = df["baseline_frequency"].iloc[0]
+    lower_limit = baseline_value - df[parameter_name].min()
+    upper_limit = df[parameter_name].max() - baseline_value
+    # min because symmetric interval should stay inside the valid range
+    max_half_width = min(lower_limit, upper_limit)
+
+    # build a list of candidate half-widths that also function as the upper bound of the interval
+    half_widths = [0.0]
+    for value in df[parameter_name]:
+        width = value - baseline_value
+
+        if width > 0 and width <= max_half_width + 1e-10:
+            half_widths.append(width)
+
+    best_half_width = None
+    best_spread = None
+    smallest_difference = float("inf")
+
+    # check if we have a matching simulation at the lower bound of the interval
+    for half_width in half_widths:
+        lower_bound = baseline_value - half_width
+        upper_bound = baseline_value + half_width
+
+        lower_sampled = np.isclose(df[parameter_name], lower_bound, rtol=0, atol=1e-10).any()
+
+        if not lower_sampled:
+            continue
+
+        # loc selects the rows within the interval, including a small tolerance for floating-point errors
+        interval_df = df.loc[
+            (df[parameter_name] >= lower_bound - 1e-10) & (df[parameter_name] <= upper_bound + 1e-10)
+        ]
+
+        frequencies = interval_df["oscillation_frequency"]
+        if frequencies.isna().any():
+            continue
+
+        min_frequency = frequencies.min()
+        max_frequency = frequencies.max()
+        candidate_spread = (max_frequency - min_frequency) / baseline_frequency
+        difference = abs(candidate_spread - spread)
+        if difference < smallest_difference:
+            smallest_difference = difference
+            best_half_width = half_width
+            best_spread = candidate_spread
+
+
+    if best_half_width is None:
+        raise ValueError("No valid symmetric interval was found.")
+    
+    return best_half_width, best_spread, smallest_difference
+
+
+def check_spread_match(achieved_spread, target_spread, tolerance=0.02):
+    """Return the error relative to the target and whether it meets the tolerance.
+       Helps to determine whether the half width selected for the model(s) with the larger frequency spreads are appropriate.
+    """
+    if not np.isfinite(target_spread) or target_spread <= 0:
+        raise ValueError("Target spread must be a positive, finite number.")
+    if not np.isfinite(achieved_spread) or achieved_spread < 0:
+        raise ValueError("Achieved spread must be a nonnegative, finite number.")
+    if not np.isfinite(tolerance) or tolerance < 0:
+        raise ValueError("Tolerance must be a nonnegative, finite number.")
+
+    relative_error = abs(achieved_spread - target_spread) / target_spread
+    passed = relative_error <= tolerance
+    # Allow tiny rounding differences exactly at the tolerance boundary.
+    if np.isclose(relative_error, tolerance, rtol=0, atol=1e-12):
+        passed = True
+
+    return relative_error, passed

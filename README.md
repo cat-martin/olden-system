@@ -4,13 +4,15 @@ The current implementation is proof-of-concept and includes simulation and expor
 
 main_demo.py: a visual demonstration that will produce graphics illustrating the effect of heterogeneity on model output.
 
-hetero_analysis.py: official analysis, will save CSV output into src/data.
+hetero_analysis.py: official analysis, saves CSV output into src/data/original/ or src/data/matched/.
 
 sweeper.py: used to conduct homogeneous parameter sweeps that informed operational parameter interval selection.
 
 sensitivity/heterogeneity.py: recalculates scores under the robustness conditions and exports the results.
 
-CSV outputs are written to `src/data`, and generated PDF figures are written to `src/data/visuals`.
+Set `use_matched_intervals` in `hetero_analysis.py` to `False` for original intervals or `True` to load `src/data/matched_intervals.csv`. Analysis CSVs go to a `seed_N/` folder under `src/data/original/` or `src/data/matched/`. Set seeds in `config.py`; completed seeds are skipped. After changing settings, set `rerun_completed_seeds = True` to replace saved results, then restore `False`. Generated PDF figures are written to `src/data/visuals`.
+
+Data is ignored by Git. On a fresh checkout, run `sweeper.py` to generate matched intervals before running matched analysis.
 
 Commands should be run from repository root. To see what happens when parameter values or simulation durations are manually changed, alter values in config.py.
 
