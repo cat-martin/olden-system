@@ -1,4 +1,25 @@
 import numpy as np
+from statsmodels.stats.weightstats import DescrStatsW
+
+
+def summarize_scores(scores):
+    """Summarize seed-level raw scores with a 95% t interval for their mean."""
+    scores = np.asarray(scores, dtype=float)
+    if scores.ndim != 1 or scores.size < 2:
+        raise ValueError("At least two seed scores are needed.")
+    if not np.isfinite(scores).all():
+        raise ValueError("Scores must not contain missing or infinite values.")
+
+    # create a DescrStatsW object to calculate the mean, std, and confidence interval
+    stats = DescrStatsW(scores, ddof=1)
+    lower, upper = stats.tconfint_mean(alpha=0.05)
+    return {
+        "n_seeds": len(scores),
+        "mean": stats.mean,
+        "std": stats.std,
+        "ci_lower": lower,
+        "ci_upper": upper,
+    }
 
 
 # based on distance from baseline normalization

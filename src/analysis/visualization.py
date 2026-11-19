@@ -504,6 +504,47 @@ def plot_fragility_scores(dataframes):
     return raw_scores, scores
 
 
+def plot_raw_fragility_whiskers(summary):
+    """Plot mean raw scores with 95% confidence whiskers across seeds."""
+    condition = summary["condition"].iloc[0]
+    n_seeds = summary["n_seeds"].iloc[0]
+    fig, axes = plt.subplots(1, 2, figsize=(10, 5), sharey=True)
+    panels = [("test", "Model–parameter tests"), ("model", "Model-level scores")]
+    labels = {"FHN tau": r"FHN $\tau_w$", "JR v0": r"JR $v_0$"}
+
+    for ax, (level, title) in zip(axes, panels):
+        # The paired-difference row is deliberately excluded.
+        rows = summary.loc[summary["level"] == level]
+        for position, row in enumerate(rows.itertuples(index=False)):
+            color = "#2A9D8F" if row.name.startswith("FHN") else "#B565A7"
+            lower_error = row.mean - row.ci_lower
+            upper_error = row.ci_upper - row.mean
+            ax.errorbar(
+                position, row.mean,
+                yerr=[[lower_error], [upper_error]],
+                fmt="o", color=color, markersize=7, capsize=5,
+                elinewidth=1.5,
+            )
+        ax.set_xticks(range(len(rows)))
+        ax.set_xticklabels([labels.get(name, name) for name in rows["name"]])
+        ax.set_xlim(-0.5, len(rows) - 0.5)
+        ax.set_title(title)
+        ax.grid(axis="y", alpha=0.2)
+        ax.spines["top"].set_visible(False)
+        ax.spines["right"].set_visible(False)
+
+    axes[0].set_ylabel("Raw fragility score (AUC)")
+    # Include zero without clipping a confidence interval that extends below it.
+    lower, upper = axes[0].get_ylim()
+    axes[0].set_ylim(min(0, lower), upper)
+    fig.suptitle(
+        f"{condition.capitalize()} intervals | {n_seeds} seeds\n"
+        "Mean raw fragility with 95% confidence intervals"
+    )
+    fig.tight_layout()
+    return fig
+
+
 # one visual showing multiple individual traces and phase degredation
 
 # one four panel visual showing degredation over all four tests

@@ -34,5 +34,8 @@ simple_h_vals = [0.0, 0.25, 0.5, 0.75, 1.0]
 
 heterogeneity_seeds = [37, 38, 39]
 
+# this is the switch that allows the use of functional effect matching for stricter operational intervals
+use_matched_intervals = True
+
 # Set True to replace completed runs after changing simulation or analysis settings.
 rerun_completed_seeds = False

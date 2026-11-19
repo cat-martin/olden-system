@@ -9,6 +9,7 @@ from src.util.config import (
     simple_h_vals,
     heterogeneity_seeds,
     rerun_completed_seeds,
+    use_matched_intervals,
 )
 from src.axes.heterogeneity.hetero_generation import set_a_vals, set_q_vals, set_tau_vals, set_v_vals
 from src.models.fhn import simulate_fhn
@@ -31,7 +32,14 @@ def seed_outputs_complete(output_path, seed):
             df = pd.read_csv(path)
         except (OSError, ValueError, pd.errors.ParserError):
             return False
-        if df.empty or df.isna().any().any():
+        # Undefined frequencies (and their differences) are valid feature outputs.
+        required_values = df
+        if filename.endswith("_features.csv"):
+            required_values = df.drop(
+                columns=["homo_dom_freq", "hetero_dom_freq", "delta_dom_freq"],
+                errors="ignore",
+            )
+        if df.empty or required_values.isna().any().any():
             return False
         if "seed" not in df.columns or not (df["seed"] == seed).all():
             return False
@@ -56,8 +64,6 @@ def seed_outputs_complete(output_path, seed):
 
 def main(seed=37):
 
-    # this is the switch that allows the use of functional effect matching for stricter operational intervals
-    use_matched_intervals = True
     selected_half_widths = half_widths.copy()
 
     if use_matched_intervals:

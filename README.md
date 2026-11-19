@@ -41,6 +41,14 @@ To conduct homogeneous parameter sweeps:
 python3 -m src.axes.heterogeneity.sweeper
 ```
 
+To summarize saved raw scores with 95% confidence intervals (no simulations):
+
+```bash
+python3 -m src.axes.heterogeneity.summarize
+```
+
+Uses `heterogeneity_seeds` and `use_matched_intervals` from `config.py`. All selected seeds must have score files. Prints a table and saves `score_summary.csv` in the selected condition folder. Intervals describe uncertainty in the mean across sampled populations, not protocol uncertainty; three-seed results are preliminary.
+
 To execute the robustness analysis:
 
 ```bash

@@ -17,16 +17,17 @@ def stats(t, y_axis, transient_frac=0.2):
     y_mean = np.mean(y_cut)
     y_std = np.std(y_cut)
 
-    # dominant frequency - isn't actually used in the current study but is retained for future development
-    dt = t_cut[1] - t_cut[0]
-    freqs = np.fft.rfftfreq(len(y_cut), d=dt)  # create possible frequencies
-    spectrum = np.abs(
-        np.fft.rfft(y_cut - y_mean)
-    )  # remove vertical offset, return strength of frequency contributions
-    dominant_idx = (
-        np.argmax(spectrum[1:]) + 1
-    )  # ignores frequency 0, returns largest of remaining values, +1 since we skip frq 0
-    dominant_freq = freqs[dominant_idx]
+    # leave frequency undefined when the trace is effectively flat
+    dominant_freq = np.nan
+
+    if not np.allclose(y_cut, y_mean, rtol=0, atol=1e-12):
+        # original frequency calculation
+        dt = t_cut[1] - t_cut[0]
+        freqs = np.fft.rfftfreq(len(y_cut), d=dt)
+        spectrum = np.abs(np.fft.rfft(y_cut - y_mean))
+
+        dominant_idx = np.argmax(spectrum[1:]) + 1
+        dominant_freq = freqs[dominant_idx]
 
     amplitude = np.ptp(y_cut)
 
