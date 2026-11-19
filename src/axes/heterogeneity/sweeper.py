@@ -1,4 +1,5 @@
 import numpy as np
+import argparse
 import pandas as pd
 from pathlib import Path
 
@@ -15,6 +16,70 @@ from src.axes.heterogeneity.experiments import (
 )
 from src.util.config import half_widths
 
+
+
+def save_matched_intervals(rows):
+    """Update the supplied parameters without losing the other probe's intervals."""
+    output_path = Path("src/data/matched_intervals.csv")
+    if output_path.exists():
+        previous = pd.read_csv(output_path)
+        previous = previous.loc[~previous["parameter"].isin(rows["parameter"])]
+        rows = pd.concat([previous, rows], ignore_index=True)
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    rows.to_csv(output_path, index=False)
+    print(f"Saved matched intervals to {output_path}")
+
+
+def excitability_sweeps(points=101):
+    """Match excitability frequency spreads."""
+    a_baseline = base_fhn_params["a"]
+    fhn_a_calibration = functional_effect_sweep(
+        baseline_params=base_fhn_params,
+        parameter_vals=np.linspace(a_baseline - half_widths["a"], a_baseline + half_widths["a"], points),
+        parameter_name="a",
+        baseline_value=a_baseline,
+        set_fn=set_a_vals,
+        sim_fn=lambda params: simulate_fhn(params, end=2740),
+        model="FHN",
+    )
+
+    v_baseline = base_jr_params["v0"]
+    jr_v_calibration = functional_effect_sweep(
+        baseline_params=base_jr_params,
+        parameter_vals=np.linspace(v_baseline - half_widths["v0"], v_baseline + half_widths["v0"], points),
+        parameter_name="v0",
+        baseline_value=v_baseline,
+        set_fn=set_v_vals,
+        sim_fn=lambda params: simulate_jr(params, t_end=10.48),
+        model="JR",
+    )
+    sweeps = [("a", a_baseline, fhn_a_calibration), ("v0", v_baseline, jr_v_calibration)]
+    spreads = []
+    for parameter, baseline, df in sweeps:
+        if not np.isfinite(df["oscillation_frequency"]).all():
+            raise ValueError(f"{parameter} has undefined frequencies; no intervals were saved.")
+        spreads.append(
+            (df["oscillation_frequency"].max() - df["oscillation_frequency"].min())
+            / df["baseline_frequency"].iloc[0]
+        )
+    target = min(spreads)
+    tolerance = 0.02
+    rows = []
+    all_passed = True
+    print(f"\nExcitability target spread: {target:.2%}")
+    for parameter, baseline, df in sweeps:
+        width, achieved, difference = find_matched_half_width(df, parameter, baseline, target)
+        error, passed = check_spread_match(achieved, target, tolerance)
+        all_passed = all_passed and passed
+        print(f"{parameter}: half-width {width:g}, interval [{baseline-width:g}, {baseline+width:g}]")
+        print(f"Spread {achieved:.2%}; target-relative error {error:.2%}; {'PASS' if passed else 'FAIL — refine the sweep'}")
+        rows.append(dict(parameter=parameter, half_width=width, target_spread=target,
+                         achieved_spread=achieved, relative_error=error, tolerance=tolerance))
+    if all_passed:
+        save_matched_intervals(pd.DataFrame(rows))
+    else:
+        print("Matching failed. No interval file was written or updated.")
+    return fhn_a_calibration, jr_v_calibration
 
 
 def main():
@@ -114,11 +179,7 @@ def main():
             },
         ])
 
-        output_path = Path("src/data/matched_intervals.csv")
-        output_path.parent.mkdir(parents=True, exist_ok=True)
-        matched_intervals.to_csv(output_path, index=False)
-
-        print(f"Saved matched timescale intervals to {output_path}")
+        save_matched_intervals(matched_intervals)
     else:
         print("Matching failed. No interval file was written or updated.")
 
@@ -164,4 +225,12 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description="Inspect functional-effect sweeps.")
+    probe = parser.add_mutually_exclusive_group()
+    probe.add_argument("--excitability", action="store_true", help="Run a/v0 sweeps and save passing matched widths, preserving timescale rows.")
+    probe.add_argument("--timescale", action="store_true", help="Run tau and q sweeps and the existing timescale matching/export (also the default).")
+    args = parser.parse_args()
+    if args.excitability:
+        excitability_sweeps()
+    else:
+        main()

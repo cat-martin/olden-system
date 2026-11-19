@@ -1,4 +1,6 @@
 import numpy as np
+import pandas as pd
+from pathlib import Path
 import matplotlib.pyplot as plt
 from matplotlib.ticker import PercentFormatter
 from src.axes.heterogeneity.scoring import calculate_relative_fragility_scores
@@ -504,26 +506,54 @@ def plot_fragility_scores(dataframes):
     return raw_scores, scores
 
 
-def plot_raw_fragility_whiskers(summary):
-    """Plot mean raw scores with 95% confidence whiskers across seeds."""
+def plot_raw_fragility_CIs(summary):
+    """Show saved seed-level AUCs beneath the existing means and 95% confidence intervals."""
     condition = summary["condition"].iloc[0]
     n_seeds = summary["n_seeds"].iloc[0]
+    seeds = [int(seed) for seed in str(summary["seeds"].iloc[0]).split(",")]
+    if len(seeds) != n_seeds or len(set(seeds)) != n_seeds:
+        raise ValueError("Summary seed list must match its seed count without duplicates.")
+    
+    rng = np.random.default_rng(37)
     fig, axes = plt.subplots(1, 2, figsize=(10, 5), sharey=True)
     panels = [("test", "Model–parameter tests"), ("model", "Model-level scores")]
     labels = {"FHN tau": r"FHN $\tau_w$", "JR v0": r"JR $v_0$"}
 
     for ax, (level, title) in zip(axes, panels):
-        # The paired-difference row is deliberately excluded.
+        filename = "fragility_scores.csv" if level == "test" else "model_fragility_scores.csv"
+        name_column = "test_key" if level == "test" else "model"
+        seed_tables = []
+        for seed in seeds:
+            path = Path("src/data") / condition / f"seed_{seed}" / filename
+            table = pd.read_csv(path)
+            if not (table["seed"] == seed).all() or table[name_column].duplicated().any():
+                raise ValueError(f"Incorrect seed labels or duplicate scores in {path}")
+            seed_tables.append(table)
+        seed_scores = pd.concat(seed_tables, ignore_index=True)
+        # the paired-difference row is deliberately excluded
         rows = summary.loc[summary["level"] == level]
         for position, row in enumerate(rows.itertuples(index=False)):
             color = "#2A9D8F" if row.name.startswith("FHN") else "#B565A7"
+            # model rows use saved per-seed model aggregates, not pooled test scores
+            values = seed_scores.loc[seed_scores[name_column] == row.name, "raw_fragility"].to_numpy()
+            if len(values) != n_seeds or not np.isfinite(values).all():
+                raise ValueError(f"Expected {n_seeds} finite seed scores for {row.name}.")
+            if not np.isclose(values.mean(), row.mean, rtol=1e-10, atol=1e-12):
+                raise ValueError(f"Saved scores and summary disagree for {row.name}; refresh the summary.")
+            # local jitter changes horizontal placement of seed points for visual clarity
+            jitter = rng.uniform(-0.025, 0.025, size=len(values))
+            ax.scatter(
+                position + jitter, values, s=16, color=color,
+                alpha=0.3, edgecolors="none", zorder=2,
+            )
             lower_error = row.mean - row.ci_lower
             upper_error = row.ci_upper - row.mean
             ax.errorbar(
                 position, row.mean,
                 yerr=[[lower_error], [upper_error]],
-                fmt="o", color=color, markersize=7, capsize=5,
-                elinewidth=1.5,
+                fmt="o", color=color, markersize=4, capsize=5,
+                capthick=1.5,
+                elinewidth=1.5, zorder=3,
             )
         ax.set_xticks(range(len(rows)))
         ax.set_xticklabels([labels.get(name, name) for name in rows["name"]])
@@ -534,21 +564,12 @@ def plot_raw_fragility_whiskers(summary):
         ax.spines["right"].set_visible(False)
 
     axes[0].set_ylabel("Raw fragility score (AUC)")
-    # Include zero without clipping a confidence interval that extends below it.
-    lower, upper = axes[0].get_ylim()
-    axes[0].set_ylim(min(0, lower), upper)
+    # zoom in so the confidence intervals and seed variation are easier to see
+    axes[0].set_ylim(bottom=0.3)
     fig.suptitle(
         f"{condition.capitalize()} intervals | {n_seeds} seeds\n"
-        "Mean raw fragility with 95% confidence intervals"
+        "Raw fragility: translucent points = individual seeds; solid points = means with 95% CIs",
+        fontsize=12,
     )
     fig.tight_layout()
     return fig
-
-
-# one visual showing multiple individual traces and phase degredation
-
-# one four panel visual showing degredation over all four tests
-
-# one four panel feature degredation curve, with std and peak to peak
-
-# one fragility score comparison

@@ -32,10 +32,10 @@ half_widths = {
 
 simple_h_vals = [0.0, 0.25, 0.5, 0.75, 1.0]
 
-heterogeneity_seeds = [37, 38, 39]
+heterogeneity_seeds = [37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66,]
 
 # this is the switch that allows the use of functional effect matching for stricter operational intervals
-use_matched_intervals = True
+use_matched_intervals = False
 
-# Set True to replace completed runs after changing simulation or analysis settings.
+# set True to replace completed runs after changing simulation or analysis settings.
 rerun_completed_seeds = False

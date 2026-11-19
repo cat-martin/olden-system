@@ -18,7 +18,7 @@ from src.axes.heterogeneity.scoring import calculate_relative_fragility_scores, 
 
 
 def seed_outputs_complete(output_path, seed):
-    """Check that this seed has all ten readable, labeled output tables."""
+    """Check that this seed has all ten readable, labeled output tables. Used to determine whether to rerun the analysis."""
     filenames = ["fragility_scores.csv", "model_fragility_scores.csv"]
     for test in ["fhn_a", "fhn_tau", "jr_v0", "jr_q"]:
         filenames.append(f"{test}_features.csv")
@@ -32,11 +32,11 @@ def seed_outputs_complete(output_path, seed):
             df = pd.read_csv(path)
         except (OSError, ValueError, pd.errors.ParserError):
             return False
-        # Undefined frequencies (and their differences) are valid feature outputs.
+        # Flat signals can have undefined frequency, spectral distance, or normalized RMSE.
         required_values = df
         if filename.endswith("_features.csv"):
             required_values = df.drop(
-                columns=["homo_dom_freq", "hetero_dom_freq", "delta_dom_freq"],
+                columns=["homo_dom_freq", "hetero_dom_freq", "delta_dom_freq", "spectral_distance", "normalized_rmse"],
                 errors="ignore",
             )
         if df.empty or required_values.isna().any().any():
@@ -64,6 +64,7 @@ def seed_outputs_complete(output_path, seed):
 
 def main(seed=37):
 
+    # starts with the default half-widths, then replaces any that have been matched to the other model's spread if that option is selected. this allows the user to run the analysis with either the original or matched intervals using the switch in config.py.
     selected_half_widths = half_widths.copy()
 
     if use_matched_intervals:

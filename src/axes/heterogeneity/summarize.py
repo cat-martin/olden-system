@@ -5,7 +5,7 @@ from pathlib import Path
 import pandas as pd
 import matplotlib.pyplot as plt
 
-from src.analysis.visualization import plot_raw_fragility_whiskers
+from src.analysis.visualization import plot_raw_fragility_CIs
 from src.axes.heterogeneity.scoring import summarize_scores
 from src.util.config import heterogeneity_seeds, use_matched_intervals
 
@@ -67,8 +67,8 @@ def main():
     print(summary.drop(columns=["condition", "seeds"]).to_string(index=False, float_format="{:.6f}".format))
     print("\nPositive FHN - JR means higher FHN raw fragility.")
     print(f"Saved to {output_path / 'score_summary.csv'}")
-    fig = plot_raw_fragility_whiskers(summary)
-    figure_path = output_path / "raw_fragility_whiskers.pdf"
+    fig = plot_raw_fragility_CIs(summary)
+    figure_path = output_path / "raw_fragility_CIs.pdf"
     fig.savefig(figure_path, bbox_inches="tight")
     print(f"Saved to {figure_path}")
     plt.show()

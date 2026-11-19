@@ -8,6 +8,7 @@ from scipy.signal import find_peaks
 
 from src.axes.heterogeneity.hetero_generation import hetero_vals
 from src.analysis.sweeps import stats
+from src.analysis.math import jensen_shannon_spectral_distance, baseline_normalized_rmse
 from src.analysis.visualization import (
     plot_homo_vs_hetero,
     plot_four_panel_hetero,
@@ -104,6 +105,19 @@ def hetero_sweep(
 
         hetero_stats = stats(t, pop_mean_V)
 
+        # for the new feature extraction set, make sure everything is valid
+        if t.shape != t_homo.shape or not np.allclose(t, t_homo, rtol=1e-10, atol=1e-12):
+            raise ValueError("Baseline and heterogeneous traces must share the same time grid.")
+        spectral_distance = jensen_shannon_spectral_distance(t, V, pop_mean_V)
+        if not np.isfinite(spectral_distance):
+            print(
+                f"WARNING: undefined spectral distance — {model} {param_to_vary}, "
+                f"seed={seed}, h={h:g}. A trace may be flat or have unusable spectral power. "
+                "No substitute value will be used; scoring will stop for review.",
+                flush=True,
+            )
+        normalized_rmse = baseline_normalized_rmse(t, V, pop_mean_V)
+
         record = {
             "model": model,
             "parameter": param_to_vary,
@@ -116,6 +130,8 @@ def hetero_sweep(
             "hetero_std": hetero_stats["std"],
             "hetero_dom_freq": hetero_stats["dom_freq"],
             "hetero_peak_to_peak": hetero_stats["peak to peak"],
+            "spectral_distance": spectral_distance,
+            "normalized_rmse": normalized_rmse,
         }
 
         record["delta_mean"] = abs(hetero_stats["mean"] - homo_stats["mean"])
@@ -375,7 +391,7 @@ def check_spread_match(achieved_spread, target_spread, tolerance=0.02):
 
     relative_error = abs(achieved_spread - target_spread) / target_spread
     passed = relative_error <= tolerance
-    # Allow tiny rounding differences exactly at the tolerance boundary.
+    # allow tiny rounding differences exactly at the tolerance boundary
     if np.isclose(relative_error, tolerance, rtol=0, atol=1e-12):
         passed = True
 

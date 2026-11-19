@@ -24,34 +24,56 @@ def summarize_scores(scores):
 
 # based on distance from baseline normalization
 def calculate_relative_fragility_scores(dataframes):
-    """Takes dataframes dictionary with one dataframe for each test, and calculates relative fragility scores for each model-parameter test using distance-from-reference normalization"""
+    """Integrate equally weighted std deviation, spectral distance, and normalized RMSE."""
+    if not dataframes:
+        raise ValueError("No feature tables were supplied.")
     raw_scores = {}
 
     for test_key, df_original in dataframes.items():
         df = df_original.copy().sort_values("h")
 
+        # adjust scoring for three features: std deviation, spectral distance, and normalized RMSE
+        required = {"h", "homo_std", "hetero_std", "spectral_distance", "normalized_rmse"}
+        missing = required - set(df.columns)
+        if missing:
+            raise ValueError(
+                f"{test_key} is missing features {sorted(missing)}. "
+                "Recalculate features from saved traces before using three-feature scoring."
+            )
+        if len(df) < 2 or df["h"].duplicated().any():
+            raise ValueError(f"{test_key} needs at least two distinct h levels, one row per level.")
+        if not np.isfinite(df[sorted(required)].to_numpy(dtype=float)).all():
+            raise ValueError(f"{test_key} has undefined or nonfinite required features; cannot calculate a three-feature score.")
+        if (df[["hetero_std", "spectral_distance", "normalized_rmse"]] < 0).any().any():
+            raise ValueError(f"{test_key} has negative feature values.")
+
         # catch division by zero errors
         # boolean condition on pandas df creates a series
         # any asks if any val in the series is true
-        if (df["homo_std"].abs() <= 1e-12).any():
+        if (df["homo_std"] <= 1e-12).any():
             raise ValueError(
                 f"{test_key} has a zero homogeneous standard deviation ---> normalized distance from reference is undefined"
             )
 
-        if (df["homo_peak_to_peak"].abs() <= 1e-12).any():
-            raise ValueError(
-                f"{test_key} has a zero homogeneous peak-to-peak range ---> normalized distance from reference is undefined"
-            )
+        # former two-feature baseline check, retained for reference:
+        # if (df["homo_peak_to_peak"].abs() <= 1e-12).any():
+        #     raise ValueError(
+        #         f"{test_key} has a zero homogeneous peak-to-peak range ---> normalized distance from reference is undefined"
+        #     )
 
         # calculate distance from reference
         std_deviation = (df["hetero_std"] - df["homo_std"]).abs() / df["homo_std"].abs()
 
-        ptp_deviation = (
-            df["hetero_peak_to_peak"] - df["homo_peak_to_peak"]
-        ).abs() / df["homo_peak_to_peak"].abs()
+        # Spectral distance and RMSE are already normalized during extraction.
+        combined_degradation = (
+            std_deviation + df["spectral_distance"] + df["normalized_rmse"]
+        ) / 3
 
-        # equal weighting mean
-        combined_degradation = (std_deviation + ptp_deviation) / 2
+        # Former two-feature score, retained for reference:
+        # ptp_deviation = (
+        #     df["hetero_peak_to_peak"] - df["homo_peak_to_peak"]
+        # ).abs() / df["homo_peak_to_peak"].abs()
+        # combined_degradation = (std_deviation + ptp_deviation) / 2
 
         # area under degradation-versus-h curve
         raw_scores[test_key] = np.trapezoid(combined_degradation, df["h"])
@@ -59,7 +81,7 @@ def calculate_relative_fragility_scores(dataframes):
     maximum_score = max(raw_scores.values())
 
     relative_scores = {
-        test_key: 10 * raw_score / maximum_score
+        test_key: 10 * raw_score / maximum_score if maximum_score > 0 else 0.0
         for test_key, raw_score in raw_scores.items()
     }
 
@@ -69,7 +91,8 @@ def calculate_relative_fragility_scores(dataframes):
 # this borrows denominator from min-max normalization
 def calculate_range_normalized_scores(dataframes):
     """
-    Will be used in robustness.py to test an alternate feature normalization method to see if the main results hold.
+    Legacy two-feature sensitivity calculation (std and peak-to-peak).
+    Not yet adapted to the thesis three-feature score.
 
     dataframes - the per-test feature dataframes pulled from the official analysis CSVs; has structure:
     {

@@ -21,13 +21,33 @@ def stats(t, y_axis, transient_frac=0.2):
     dominant_freq = np.nan
 
     if not np.allclose(y_cut, y_mean, rtol=0, atol=1e-12):
-        # original frequency calculation
+        # Estimate the peak between FFT bins using its two neighbors.
         dt = t_cut[1] - t_cut[0]
         freqs = np.fft.rfftfreq(len(y_cut), d=dt)
         spectrum = np.abs(np.fft.rfft(y_cut - y_mean))
 
         dominant_idx = np.argmax(spectrum[1:]) + 1
+        # Keep the bin-center estimate unless interpolation is usable.
         dominant_freq = freqs[dominant_idx]
+
+        # to do interpolation the peak needs both neighbors (can't be at the edges)
+        if 1 < dominant_idx < len(spectrum) - 1:
+            # extract magnitudes of three points
+            left = spectrum[dominant_idx - 1]
+            center = spectrum[dominant_idx]
+            right = spectrum[dominant_idx + 1]
+            # do the three points bend up or down
+            curvature = left - 2 * center + right
+
+            # if it's finite and they bend down, do the interpolation
+            if np.isfinite(curvature) and curvature < 0:
+                # offset is how far the peak of the parabola is from the center bin, in units of bins
+                offset = 0.5 * (left - right) / curvature
+                # offset is measured in bins, bounded by the two neighbors, so it should be between -0.5 and 0.5
+                if np.isfinite(offset) and abs(offset) <= 0.5:
+                    bin_width = freqs[1] - freqs[0]
+                    dominant_freq = freqs[dominant_idx] + offset * bin_width
+
 
     amplitude = np.ptp(y_cut)
 
