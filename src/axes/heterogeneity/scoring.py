@@ -91,8 +91,8 @@ def calculate_relative_fragility_scores(dataframes):
 # this borrows denominator from min-max normalization
 def calculate_range_normalized_scores(dataframes):
     """
-    Legacy two-feature sensitivity calculation (std and peak-to-peak).
-    Not yet adapted to the thesis three-feature score.
+    Change only std-deviation normalization to its observed range per test/seed.
+    Spectral distance and normalized RMSE keep their primary definitions.
 
     dataframes - the per-test feature dataframes pulled from the official analysis CSVs; has structure:
     {
@@ -109,7 +109,19 @@ def calculate_range_normalized_scores(dataframes):
         # sort just in case something got shuffled on the way here
         df = df_original.copy().sort_values("h")
 
-        # for the v 1.0 analysis run, we don't need to include the homo stats here but it's safe for later
+        # validity checks for the three-feature scoring method
+        required = {"h", "homo_std", "hetero_std", "spectral_distance", "normalized_rmse"}
+        missing = required - set(df.columns)
+        if missing:
+            raise ValueError(f"{test_key} is missing features {sorted(missing)}; recalculate features from saved traces.")
+        if len(df) < 2 or df["h"].duplicated().any():
+            raise ValueError(f"{test_key} needs at least two distinct h levels, one row per level.")
+        if not np.isfinite(df[sorted(required)].to_numpy(dtype=float)).all():
+            raise ValueError(f"{test_key} has undefined or nonfinite required features.")
+        if (df[["homo_std", "hetero_std", "spectral_distance", "normalized_rmse"]] < 0).any().any():
+            raise ValueError(f"{test_key} has negative feature values.")
+
+        # range across homogeneous and heterogeneous std values for this test/seed
         std_min = min(
             df["homo_std"].min(),
             df["hetero_std"].min(),
@@ -120,35 +132,28 @@ def calculate_range_normalized_scores(dataframes):
         )
         std_range = std_max - std_min
 
-        ptp_min = min(
-            df["homo_peak_to_peak"].min(),
-            df["hetero_peak_to_peak"].min(),
-        )
-        ptp_max = max(
-            df["homo_peak_to_peak"].max(),
-            df["hetero_peak_to_peak"].max(),
-        )
-        ptp_range = ptp_max - ptp_min
+        # former peak-to-peak range (replaced with RMSE and Jensen-Shannon):
+        # ptp_min = min(df["homo_peak_to_peak"].min(), df["hetero_peak_to_peak"].min())
+        # ptp_max = max(df["homo_peak_to_peak"].max(), df["hetero_peak_to_peak"].max())
+        # ptp_range = ptp_max - ptp_min
 
         # check for div zero errors
         if std_range <= 1e-12:
             raise ValueError(
                 f"{test_key} has zero std. dev. range ---> range normalized deviation is undefined"
             )
-        if ptp_range <= 1e-12:
-            raise ValueError(
-                f"{test_key} has a zero peak to peak range ---> range normalized deviation is undefined"
-            )
+        # if ptp_range <= 1e-12:
+        #     raise ValueError(f"{test_key} has a zero peak-to-peak range.")
 
         # results are pandas series w/ one value per retained h level
         # |X_h - X_0| / (X_max - X_min)
         std_dev = (df["hetero_std"] - df["homo_std"]).abs() / std_range
 
-        ptp_dev = (
-            df["hetero_peak_to_peak"] - df["homo_peak_to_peak"]
-        ).abs() / ptp_range
+        combined_degradation = (std_dev + df["spectral_distance"] + df["normalized_rmse"]) / 3
 
-        combined_degradation = (std_dev + ptp_dev) / 2
+        # former two-feature composite:
+        # ptp_dev = (df["hetero_peak_to_peak"] - df["homo_peak_to_peak"]).abs() / ptp_range
+        # combined_degradation = (std_dev + ptp_dev) / 2
 
         # calculates area under curve of combined deg as h increases
         # area stored under current test name
@@ -163,7 +168,7 @@ def calculate_range_normalized_scores(dataframes):
     # calculates 10(S_raw/ (S_raw_max))
     # largest score becomes exactly 10
     relative_scores = {
-        test_key: 10 * raw_score / max_score
+        test_key: 10 * raw_score / max_score if max_score > 0 else 0.0
         for test_key, raw_score in raw_scores.items()
     }
 
