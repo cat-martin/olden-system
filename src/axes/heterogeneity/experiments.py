@@ -1,3 +1,4 @@
+from functools import partial
 import numpy as np
 import pandas as pd
 
@@ -75,6 +76,9 @@ def hetero_sweep(
     unit_traces=True,
     four_panel=False,
     seed=37,
+    sim_duration=None,  # optional longer horizon for the dephasing demonstration
+    plot_transient_end=None,  # plot cutoff only
+    plot_fn=plot_homo_vs_hetero,  # allow the demo to select its dedicated plot
 ):
     """
     Model agnostic heterogeneous sweep fn. Simulates heterogeneous ensembles for each h level, creates dataframe of records from the runs, and assists with plotting four panel diagram if unit_traces is False and four_panel is True
@@ -85,6 +89,10 @@ def hetero_sweep(
     else:
         model = "JR"
 
+    # apply the same optional duration to the baseline and every heterogeneous unit
+    if sim_duration is not None:
+        # partial creates a new function with the specified t_end argument pre-filled, will be used each time sim_fn is called from here on out
+        sim_fn = partial(sim_fn, t_end=sim_duration)
     plot_data = []
 
     t_homo, V = sim_fn(baseline_params)
@@ -149,7 +157,7 @@ def hetero_sweep(
         records.append(record)
 
         if unit_traces:
-            plot_homo_vs_hetero(
+            plot_fn(
                 model=model,
                 param_to_vary=param_to_vary,
                 h=h,
@@ -158,6 +166,7 @@ def hetero_sweep(
                 pop_mean_V=pop_mean_V,
                 V=V,
                 unit_traces=unit_traces,
+                transient_end=plot_transient_end,
             )
         else:
             plot_data.append(
